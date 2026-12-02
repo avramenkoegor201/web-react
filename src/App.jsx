@@ -1,38 +1,21 @@
-import { useState, useEffect } from "react";
-import Header from "./components/Header.jsx";
-import Sidenav from "./components/Sidenav.jsx";
-import Footer from "./components/Footer.jsx";
-import Home from "./pages/Home.jsx";
-import About from "./pages/About.jsx";
-import Contacts from "./pages/Contacts.jsx";
+import { Route, Routes } from 'react-router';
+import RootLayout from './layouts/RootLayout.jsx';
+import Home from './pages/Home.jsx';
+import About from './pages/About.jsx';
+import Contacts from './pages/Contacts.jsx';
+import NotFound from './pages/NotFound.jsx';
 
-export default function App() {
-    const [page, setPage] = useState("home");
-    const [theme, setTheme] = useState("light");
-
-    useEffect(() => {
-        document.documentElement.setAttribute("data-theme", theme);
-        document.body.classList.toggle("dark", theme === "dark");
-    }, [theme]);
-
-    function toggleTheme() {
-        setTheme((prev) => (prev === "light" ? "dark" : "light"));
-    }
-
+function App() {
     return (
-        <div className="layout">
-            <Header
-                onNavigate={setPage}
-                theme={theme}
-                onToggleTheme={toggleTheme}
-            />
-            <Sidenav />
-            <main className="main">
-                {page === "home" && <Home />}
-                {page === "about" && <About />}
-                {page === "contacts" && <Contacts />}
-            </main>
-            <Footer />
-        </div>
+        <Routes>
+            <Route path="/" element={<RootLayout />}>
+                <Route index element={<Home />} />
+                <Route path="about" element={<About />} />
+                <Route path="contacts" element={<Contacts />} />
+                <Route path="*" element={<NotFound />} />
+            </Route>
+        </Routes>
     );
 }
+
+export default App;

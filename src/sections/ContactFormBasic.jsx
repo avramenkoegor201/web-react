@@ -1,83 +1,109 @@
-import { useState } from "react";
+import { useState } from 'react';
+import { useNavigateCountdown } from '../hooks/useNavigateCountdown.js';
 
 export default function ContactFormBasic() {
     const [status, setStatus] = useState('idle');
     const [error, setError] = useState('');
-    // Використовуємо проксі-шлях /echo/post для обходу помилки CORS
-    const endpoint = '/echo/post';
+    const { secondsLeft, startCountdown } = useNavigateCountdown();
 
     async function onSubmit(e) {
         e.preventDefault();
-        setStatus('loading');
+        const form = e.currentTarget;
+        const formData = new FormData(form);
+
+        setStatus('sending');
         setError('');
 
-        const form = e.target;
-        const fd = new FormData(form);
-
         try {
-            const res = await fetch(endpoint, {
-                method: "POST",
-                body: fd,
+            const response = await fetch('/echo/post', {
+                method: 'POST',
+                body: formData,
             });
 
-            if (!res.ok) {
-                const errJson = await res.json().catch(() => ({}));
-                throw new Error(errJson?.message || `HTTP ${res.status}`);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
 
-            const json = await res.json();
-            console.log('Postman Echo response:', json);
+            const data = await response.json();
+            console.log('FormData response:', data);
+
             setStatus('success');
             form.reset();
+
+            startCountdown(5, '/', {
+                replace: true,
+                state: { from: 'contact-success' },
+            });
         } catch (err) {
-            setError(err.message || 'Network error');
             setStatus('error');
+            setError(err.message || 'Network error');
         }
     }
 
     return (
-        <form className="contact-form" onSubmit={onSubmit} noValidate>
-            <div className="contact-form__item">
-                <label htmlFor="name" className="contact-form__label">ПІБ</label>
+        <form className="contact-form" onSubmit={onSubmit}>
+            <div className="contact-form__field">
+                <label className="contact-form__label" htmlFor="basic-name">
+                    ПІБ
+                </label>
                 <input
-                    id="name"
+                    id="basic-name"
                     name="name"
-                    required
+                    type="text"
                     className="contact-form__input"
                     placeholder="Ваше ПІБ"
+                    required
                 />
             </div>
 
-            <div className="contact-form__item">
-                <label htmlFor="email" className="contact-form__label">Email</label>
+            <div className="contact-form__field">
+                <label className="contact-form__label" htmlFor="basic-email">
+                    Email
+                </label>
                 <input
-                    id="email"
+                    id="basic-email"
                     name="email"
                     type="email"
-                    required
                     className="contact-form__input"
                     placeholder="you@example.com"
+                    required
                 />
             </div>
 
-            <div className="contact-form__item">
-                <label htmlFor="msg" className="contact-form__label">Повідомлення</label>
+            <div className="contact-form__field">
+                <label className="contact-form__label" htmlFor="basic-message">
+                    Повідомлення
+                </label>
                 <textarea
-                    id="msg"
+                    id="basic-message"
                     name="message"
-                    minLength={10}
+                    rows="4"
                     className="contact-form__textarea"
                     placeholder="Ваше повідомлення"
-                ></textarea>
+                    required
+                />
             </div>
 
-            <button className="contact-form__button" disabled={status === 'loading'}>
-                Надіслати (FormData)
-            </button>
+            <div className="contact-form__actions">
+                <button
+                    type="submit"
+                    className="contact-form__button"
+                    disabled={status === 'sending'}
+                >
+                    {status === 'sending' ? 'Надсилання...' : 'Надіслати (FormData)'}
+                </button>
 
-            {status === 'loading' && <small className="text-blue-400">Надсилання...</small>}
-            {status === 'error' && <small className="text-red-600">Помилка: {error}</small>}
-            {status === 'success' && <small className="text-green-600">Відправлено! Перевір відповідь у консолі.</small>}
+                {status === 'success' && (
+                    <span className="text-green-600 ml-2">
+            Відправлено! Перевір відповідь у консолі.
+                        {secondsLeft > 0 && ` Перехід на головну через ${secondsLeft} с...`}
+          </span>
+                )}
+
+                {status === 'error' && (
+                    <span className="text-red-600 ml-2">Помилка: {error}</span>
+                )}
+            </div>
         </form>
     );
 }
