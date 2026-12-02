@@ -1,110 +1,149 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useNavigateCountdown } from '../hooks/useNavigateCountdown.js';
 
 export default function ContactFormRHF() {
     const [status, setStatus] = useState('idle');
-    const [error, setError] = useState('');
-    const endpoint = 'https://jsonplaceholder.typicode.com/posts';
+    const [serverError, setServerError] = useState('');
+    const { secondsLeft, startCountdown } = useNavigateCountdown();
 
     const {
         register,
         handleSubmit,
-        formState: { errors, isSubmitting },
         reset,
+        formState: { errors, isSubmitting },
     } = useForm({
+        mode: 'onBlur',
         defaultValues: {
             name: '',
             email: '',
             message: '',
         },
-        mode: 'onSubmit',
     });
 
-    async function onValid(data) {
-        setStatus('loading');
-        setError('');
+    async function onSubmit(values) {
+        setStatus('sending');
+        setServerError('');
 
         try {
-            const res = await fetch(endpoint, {
+            const response = await fetch('/echo/post', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(values),
             });
 
-            if (!res.ok) {
-                const errJson = await res.json().catch(() => ({}));
-                throw new Error(errJson?.message || `HTTP ${res.status}`);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
 
-            const json = await res.json();
-            console.log('JSONPlaceholder response:', json);
+            const data = await response.json();
+            console.log('RHF JSON response:', data);
+
             setStatus('success');
             reset();
+
+            startCountdown(5, '/', {
+                replace: true,
+                state: { from: 'contact-success' },
+            });
         } catch (err) {
-            setError(err.message || 'Network error');
             setStatus('error');
+            setServerError(err.message || 'Network error');
         }
     }
 
-    function onInvalid(formErrors) {
-        console.warn('Form errors:', formErrors);
-    }
-
     return (
-        <form className="contact-form" onSubmit={handleSubmit(onValid, onInvalid)} noValidate>
-            <div className="contact-form__item">
-                <label htmlFor="rhf-name" className="contact-form__label">ПІБ</label>
+        <form className="contact-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+            <div className="contact-form__field">
+                <label className="contact-form__label" htmlFor="rhf-name">
+                    ПІБ
+                </label>
                 <input
                     id="rhf-name"
+                    type="text"
                     className="contact-form__input"
                     placeholder="Ваше ПІБ"
                     {...register('name', {
-                        required: 'Вкажіть ПІБ',
-                        minLength: { value: 2, message: 'Мінімум 2 символи' },
+                        required: 'Вкажіть ваше ПІБ',
+                        minLength: {
+                            value: 2,
+                            message: 'Мінімум 2 символи',
+                        },
                     })}
                 />
-                {errors.name && <small className="text-red-600">{errors.name.message}</small>}
+                {errors.name && (
+                    <p className="text-red-600 text-sm mt-1">{errors.name.message}</p>
+                )}
             </div>
 
-            <div className="contact-form__item">
-                <label htmlFor="rhf-email" className="contact-form__label">Email</label>
+            <div className="contact-form__field">
+                <label className="contact-form__label" htmlFor="rhf-email">
+                    Email
+                </label>
                 <input
                     id="rhf-email"
                     type="email"
                     className="contact-form__input"
                     placeholder="you@example.com"
                     {...register('email', {
-                        required: "Email обов'язковий",
+                        required: 'Вкажіть коректний Email',
                         pattern: {
                             value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                            message: 'Некоректний email',
+                            message: 'Невірний формат Email',
                         },
                     })}
                 />
-                {errors.email && <small className="text-red-600">{errors.email.message}</small>}
+                {errors.email && (
+                    <p className="text-red-600 text-sm mt-1">{errors.email.message}</p>
+                )}
             </div>
 
-            <div className="contact-form__item">
-                <label htmlFor="rhf-msg" className="contact-form__label">Повідомлення</label>
+            <div className="contact-form__field">
+                <label className="contact-form__label" htmlFor="rhf-message">
+                    Повідомлення
+                </label>
                 <textarea
-                    id="rhf-msg"
+                    id="rhf-message"
+                    rows="4"
                     className="contact-form__textarea"
                     placeholder="Ваше повідомлення"
                     {...register('message', {
-                        required: 'Вкажіть повідомлення',
-                        minLength: { value: 10, message: 'Щонайменше 10 символів' },
+                        required: 'Введіть текст повідомлення',
+                        minLength: {
+                            value: 10,
+                            message: 'Повідомлення має містити щонайменше 10 символів',
+                        },
                     })}
                 />
-                {errors.message && <small className="text-red-600">{errors.message.message}</small>}
+                {errors.message && (
+                    <p className="text-red-600 text-sm mt-1">{errors.message.message}</p>
+                )}
             </div>
 
-            <button className="contact-form__button" disabled={isSubmitting || status === 'loading'}>
-                Надіслати (JSON)
-            </button>
+            <div className="contact-form__actions">
+                <button
+                    type="submit"
+                    className="contact-form__button"
+                    disabled={isSubmitting || status === 'sending'}
+                >
+                    {isSubmitting || status === 'sending'
+                        ? 'Надсилання...'
+                        : 'Надіслати (RHF JSON)'}
+                </button>
 
-            {(isSubmitting || status === 'loading') && <small className="text-blue-400">Надсилання...</small>}
-            {status === 'error' && <small className="text-red-600">Помилка: {error}</small>}
-            {status === 'success' && <small className="text-green-600">Відправлено! Перевір відповідь у консолі.</small>}
+                {status === 'success' && (
+                    <span className="text-green-600 ml-2">
+            Відправлено! Перевір відповідь у консолі.
+                        {secondsLeft > 0 && ` Перехід на головну через ${secondsLeft} с...`}
+          </span>
+                )}
+
+                {status === 'error' && (
+                    <span className="text-red-600 ml-2">Помилка: {serverError}</span>
+                )}
+            </div>
         </form>
     );
 }
